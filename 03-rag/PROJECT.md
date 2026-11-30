@@ -101,4 +101,4 @@ Measured results:
 
 ## Demo video
 
-Video (1–3 min): **<add link here>**
+Video (2 min): [watch the demo](https://astanait-my.sharepoint.com/:v:/r/personal/255238_astanait_edu_kz/_layouts/15/stream.aspx?id=%2Fpersonal%2F255238_astanait_edu_kz%2FDocuments%2F%D0%97%D0%B0%D0%BF%D0%B8%D1%81%D0%B8%2FMeeting%20with%20Zhaidar%20Kairat-20261130_193431-Meeting%20Recording.mp4&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJTdHJlYW1XZWJBcHAiLCJyZWZlcnJhbFZpZXciOiJTaGFyZURpYWxvZy1MaW5rIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXcifX0%3D&share=cQrXsKMvcYrUQK2jkMp64DJ8EgUCYdoJl_yjV1N3Gyn3mWMn_A)
