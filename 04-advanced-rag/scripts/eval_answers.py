@@ -10,7 +10,6 @@ from pathlib import Path
 from lawrag import llm, rag
 from lawrag.chunking import split_articles
 from lawrag.config import settings
-from lawrag.embeddings import model
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 JUDGE_SYSTEM = "You are a strict evaluator. Output only JSON."
@@ -98,8 +97,7 @@ def main() -> None:
     with open(settings.data_dir / "eval_set.csv", encoding="utf-8") as f:
         cases = [r for r in csv.DictReader(f) if r["split"] == args.split and r["query_type"] != "module3"]
     texts = article_texts()
-    model()
-    rag.laws()
+    rag.retrieve(cases[0]["question"], config=args.config)
 
     runs, all_rows = [], []
     for run in range(1, args.runs + 1):

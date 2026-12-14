@@ -20,7 +20,7 @@ class Settings:
     embed_dim: int = 1024
     chunk_size: int = 1200
     chunk_overlap: int = 200
-    retriever: str = field(default_factory=lambda: env("RETRIEVER", "baseline"))
+    retriever: str = field(default_factory=lambda: env("RETRIEVER", "hybrid3_rerank"))
     top_k: int = field(default_factory=lambda: int(env("TOP_K", "5")))
     llm_provider: str = field(default_factory=lambda: env("LLM_PROVIDER", "openai"))
     llm_base_url: str = field(default_factory=lambda: env("LLM_BASE_URL", "http://localhost:8322/v1"))
