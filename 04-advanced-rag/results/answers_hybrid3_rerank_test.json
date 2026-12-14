@@ -1,0 +1,48 @@
+{
+ "config": "hybrid3_rerank",
+ "split": "test",
+ "prompt_version": "v1",
+ "llm": "qwen3.8-27b",
+ "runs": [
+  {
+   "correct": 0.6666666666666666,
+   "correct_or_partial": 0.8452380952380952,
+   "citation_faithfulness": 0.981941309255079,
+   "refusal_rate": 1.0,
+   "latency_p50_s": 5.8,
+   "latency_p95_s": 17.57
+  },
+  {
+   "correct": 0.6785714285714286,
+   "correct_or_partial": 0.8452380952380952,
+   "citation_faithfulness": 0.9832935560859188,
+   "refusal_rate": 1.0,
+   "latency_p50_s": 6.12,
+   "latency_p95_s": 17.62
+  },
+  {
+   "correct": 0.6547619047619048,
+   "correct_or_partial": 0.8452380952380952,
+   "citation_faithfulness": 0.986046511627907,
+   "refusal_rate": 1.0,
+   "latency_p50_s": 6.21,
+   "latency_p95_s": 16.97
+  }
+ ],
+ "mean": {
+  "correct": 0.6666666666666666,
+  "correct_or_partial": 0.8452380952380952,
+  "citation_faithfulness": 0.9837604589896349,
+  "refusal_rate": 1.0,
+  "latency_p50_s": 6.043333333333333,
+  "latency_p95_s": 17.386666666666667
+ },
+ "spread": {
+  "correct": 0.023809523809523836,
+  "correct_or_partial": 0.0,
+  "citation_faithfulness": 0.004105202372827965,
+  "refusal_rate": 0.0,
+  "latency_p50_s": 0.41000000000000014,
+  "latency_p95_s": 0.6500000000000021
+ }
+}

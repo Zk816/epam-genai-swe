@@ -246,3 +246,149 @@ The test split is not inspected question by question, to avoid tuning to it. The
 - **Target:** Hit@1 ≥ 0.650, with the bootstrap 95 % CI of the relative gain above +30 %.
 - **Next step:** enhancement #1 from 1.6, contextual chunk annotation, because the dominant error class is wrong-law confusion. Hybrid BM25 is next, for the exact-token (article number) part of citation queries.
 - **Open task:** the author's manual review of the generated questions in `data/eval_set.csv` (column `question` against `golds`). Items found wrong will be fixed and the baseline re-run before Part 3 numbers are final.
+
+---
+
+## Part 3. Enhancement iterations
+
+### 3.1 Protocol actually followed
+
+1. **On dev:** every enhancement was built and measured on the **dev** split, one step at a time, and its error pattern was inspected there.
+2. **Before test:** the final configuration was **declared before any enhanced configuration touched the test split**: `hybrid3_rerank`, chosen in 3.5.
+3. **On test, once each:** every configuration, including ablations, was then run **once** on test. Ablations are reported for analysis only and were not used to pick the winner.
+4. **Reproducibility check:** after re-ingesting the index with the new columns, the `baseline` config reproduced exactly the same dev numbers (Hit@1 0.778). The new columns do not change the baseline path.
+
+### 3.2 Iteration 1: contextual chunk annotation (`ctx`)
+
+- **Why:** the dominant dev error was "wrong law first" (2.5). The chunks did not say which law they belong to.
+- **What:** every chunk gets a header built only from the manifest annotation:
+  - format: official title + number + status + article, e.g. «Закон Республики Казахстан «О Национальном Банке Республики Казахстан» № 2155. Статья 30»;
+  - stored in `chunks.header`;
+  - the header + chunk text is embedded into a second vector column, `embedding_ctx`.
+
+  Informal aliases («закон о Нацбанке») were **deliberately not added**. The citation templates of the eval set were written with those aliases, so adding them would inflate the score.
+- **Dev result:** Hit@1 0.778 → 0.750. Citation questions improved (0.89 → 1.00), but plain questions dropped (0.58 → 0.42): in short chunks the long law title dominates the vector.
+- **Decision:** keep the annotation as an *input* for the next steps, since a reranker and BM25 can read the header. Don't ship it as the retriever on its own.
+
+### 3.3 Iteration 2: hybrid search (`hybrid`, `hybrid3`)
+
+- **Why:** dense vectors are weak on exact tokens («15-1», «167-VI»). The lecture recommends vector + BM25.
+- **What:**
+  - **Real BM25** (k1 = 1.5, b = 0.75, IDF over the 2,583 chunks) in `src/lawrag/bm25.py`. It runs on PostgreSQL's Russian-stemmed `tsvector` of header + text. PostgreSQL's built-in `ts_rank` was rejected because it has no IDF: «статья» and «закон», which occur in every chunk, would weigh as much as a rare article number.
+  - **Fusion:** BM25 is fused with the annotated vector ranking by Reciprocal Rank Fusion (k = 60, 50 candidates each).
+  - **`hybrid3`:** also fuses the plain vector ranking, to win back the plain questions.
+- **Dev result:** `hybrid` 0.694, `hybrid3` 0.694. Plain questions collapsed to 0.33: everyday words («деньги», «банк») hit hundreds of chunks in BM25, and RRF gives that noisy list an equal vote.
+- **Decision:** hybrid fusion alone makes the *ordering* worse, so the next step has to reorder. Its value as a *candidate generator* is that it puts the exact-token matches into the top 30, which a re-ranker can then promote.
+
+### 3.4 Iteration 3: cross-encoder re-ranking (`hybrid_rerank`, `hybrid3_rerank`, ablation `baseline_rerank`)
+
+- **Why:** the gold article was usually in the top 10 but not first (Hit@10 ≫ Hit@1 in Part 2). A cross-encoder reads the query and the chunk *together*, so it can tell «статья 30 закона о Нацбанке» apart from Article 30 of the banks law.
+- **What:** `BAAI/bge-reranker-v2-m3` (multilingual) re-scores the first stage's top 30, using header + text as input. The top k are kept.
+- **Dev result (Hit@1):**
+
+| config | overall | citation | plain | professional | typos overall | p95 ms |
+|---|---|---|---|---|---|---|
+| baseline | 0.778 | 0.89 | 0.58 | 0.89 | 0.81 | 51 |
+| ctx | 0.750 | 1.00 | 0.42 | 0.89 | 0.81 | 49 |
+| hybrid | 0.694 | 0.78 | 0.33 | 1.00 | 0.67 | 89 |
+| hybrid_rerank | 0.833 | 1.00 | 0.58 | 1.00 | 0.86 | 346 |
+| **hybrid3_rerank** | **0.861** | 1.00 | 0.67 | 1.00 | 0.86 | 322 |
+| baseline_rerank (ablation) | 0.861 | 1.00 | 0.67 | 1.00 | 0.86 | 245 |
+
+### 3.5 Choice of the final configuration (made before the test run)
+
+- **Choice:** `hybrid3_rerank` and `baseline_rerank` tie on dev.
+- **Why `hybrid3_rerank`:** the re-ranker can only reorder what the first stage found. On dev the citation questions happened to be easy (baseline Hit@10 = 1.0), so dev cannot show the value of BM25 for recall. Exact-token recall is the lecture's reason for hybrid search.
+- **Cost:** about 80 ms more retrieval latency than `baseline_rerank`.
+
+### 3.6 Results on the test split (each configuration run once)
+
+| config | Hit@1 | MRR@5 | Hit@5 | Law@1 | citation | plain | profess. | english | multi-law | typos Hit@1 | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.606 | 0.786 | 0.79 | 0.24 | 0.54 | 0.76 | 0.57 | 0.29 | 0.488 | 74 |
+| ctx | 0.571 | 0.681 | 0.869 | 0.82 | 0.52 | 0.61 | 0.67 | 0.57 | 0.29 | 0.607 | 40 |
+| hybrid | 0.524 | 0.634 | 0.821 | 0.90 | 0.52 | 0.39 | 0.76 | 0.57 | 0.29 | 0.512 | 69 |
+| hybrid3 | 0.476 | 0.609 | 0.810 | 0.83 | 0.38 | 0.36 | 0.76 | 0.57 | 0.29 | 0.488 | 117 |
+| **hybrid3_rerank (final)** | **0.810** | **0.859** | **0.929** | **0.98** | **0.76** | **0.86** | **0.86** | **0.86** | **0.57** | **0.774** | 329 |
+| baseline_rerank (ablation) | 0.798 | 0.842 | 0.905 | 0.96 | 0.71 | 0.86 | 0.86 | 0.86 | 0.57 | 0.714 | 246 |
+
+**Statistical comparison against the baseline** (`scripts/compare.py`, paired bootstrap with 10,000 resamples, McNemar on per-question Hit@1; "+a/−b" means a questions gained rank 1 and b lost it):
+
+| comparison | condition | metric | baseline | new | relative change | 95 % CI | McNemar p |
+|---|---|---|---|---|---|---|---|
+| baseline → ctx | clean | Hit@1 | 0.500 | 0.571 | +14.3 % | [−2.3 %, +35.9 %] | 0.18 (+10/−4) |
+| baseline → hybrid | clean | Hit@1 | 0.500 | 0.524 | +4.8 % | [−12.8 %, +26.5 %] | 0.80 (+9/−7) |
+| **baseline → hybrid3_rerank** | **clean** | **Hit@1** | **0.500** | **0.810** | **+61.9 %** | **[+32.7 %, +105.7 %]** | **6.2·10⁻⁶ (+30/−4)** |
+| baseline → hybrid3_rerank | clean | MRR@5 | 0.606 | 0.859 | +41.7 % | [+24.3 %, +65.3 %] | – |
+| baseline → hybrid3_rerank | typos | Hit@1 | 0.488 | 0.774 | +58.5 % | [+28.6 %, +103.0 %] | 3.9·10⁻⁵ (+29/−5) |
+| baseline → hybrid3_rerank | typos | MRR@5 | 0.594 | 0.841 | +41.7 % | [+24.0 %, +66.3 %] | – |
+| baseline_rerank → hybrid3_rerank | clean | Hit@1 | 0.798 | 0.810 | +1.5 % | [0.0 %, +4.9 %] | 1.0 (+1/−0) |
+| baseline_rerank → hybrid3_rerank | typos | Hit@1 | 0.714 | 0.774 | +8.3 % | [0.0 %, +18.3 %] | 0.12 (+6/−1) |
+
+### 3.7 Guardrails on generated answers (test split, 3 runs each)
+
+| metric | baseline (mean ± spread) | hybrid3_rerank (mean ± spread) | change |
+|---|---|---|---|
+| answer correct (LLM judge) | 0.488 ± 0.071 | **0.667 ± 0.024** | +36.7 % |
+| correct or partial | 0.694 ± 0.071 | **0.845 ± 0.000** | +21.8 % |
+| citation faithfulness | 0.941 ± 0.010 | **0.984 ± 0.004** | +0.043 |
+| out-of-scope refusal rate | 1.000 | 1.000 | = |
+| end-to-end latency p50 / p95 (s) | 5.16 / 14.49 | 6.04 / 17.39 | +17 % / +20 % |
+
+- **Answers improve by far more than the run-to-run spread:** +0.18 correctness against ±0.07 spread. Better first sources lead to better answers, as the kick-off assumed.
+- **Latency guardrail:**
+  - *End-to-end* (what the user waits for): p95 grows +20 %. That's within the "≤ 2× baseline" guardrail.
+  - *Retrieval stage* alone: 74 → 329 ms, i.e. 4.4× slower. That is still small next to the 6–17 s of LLM generation. If retrieval latency mattered on its own (e.g. a search-only API), `baseline_rerank` (246 ms) or a smaller re-ranker would be the trade-off.
+
+### 3.8 What still fails (test, final configuration)
+
+The final choice was locked before this analysis, so it was not used for tuning. Of the 16 non-sanity test questions not at rank 1:
+
+| Pattern | Count | Example |
+|---|---|---|
+| Sub-article numbering | 4 | «ст. 30-3» → Art. 30. «ст. 95» → Art. 95-1. «ст. 2-1» → Art. 1. The tokenizer splits «30-3» into «30» + «-3». |
+| Law cited only by its number | 1 | «статья 46 Закона РК № 2155» → Art. 46 of the banks law |
+| Neighbouring or overlapping article | 6 | gold at rank 2–5, or the question fits two articles |
+| Multi-law question | 3 | gold at rank 2–3: the first source is relevant, but not one of the listed golds |
+| No gold in top 10 | 2 | very loose wording, e.g. «Как часто проверяют администратора при банкротстве?» |
+
+---
+
+## Part 4. Conclusions
+
+### 4.1 Milestones
+
+| Milestone | Result |
+|---|---|
+| Kick-off | Primary metric Hit@1, secondary MRR@5. The choice was justified by a pilot showing that ranking, not recall, is where the system fails. |
+| Baseline (test) | Hit@1 0.500, MRR@5 0.606. Citation-style queries: Hit@1 0.24. |
+| Iteration 1: annotation | Citation +0.28, plain −0.07 on dev. Kept as an input to later steps. Alone: +14 % Hit@1, not significant. |
+| Iteration 2: hybrid BM25 + RRF | Worse ordering on its own: BM25 noise on everyday words. Kept as a candidate generator. |
+| Iteration 3: re-ranking (**final**) | Hit@1 **0.810 (+61.9 %, 95 % CI [+32.7 %, +105.7 %], p = 6·10⁻⁶)**, MRR@5 0.859 (+41.7 %). Answer correctness +36.7 %. Guardrails hold. |
+
+### 4.2 Was the target reached?
+
+**Yes.**
+- **Primary metric:** on the held-out test split, Hit@1 improved by **+61.9 %**. The lower bound of the 95 % bootstrap confidence interval, **+32.7 %**, is above the +30 % threshold, and McNemar's test rules out chance (p = 6·10⁻⁶).
+- **Secondary metric:** MRR@5 improved by +41.7 %.
+- **Typos condition:** the point estimate (+58.5 %) also exceeds the target. Its CI lower bound (+28.6 %) is just under +30 %, so the claim at the 95 % level is made for clean queries only.
+- **Qualitative change:** the system now finds a cited article by its law. Law@1 rose from 0.79 to 0.98, which removes the main failure for the primary users. Citation-style Hit@1 rose from 0.24 to 0.76.
+
+### 4.3 What the ablation teaches
+
+- **The re-ranker does the work.** Re-ranking alone (`baseline_rerank`) already reaches Hit@1 0.798.
+- **Hybrid adds little, and not significantly.** The BM25 + annotation first stage adds +1.5 % on clean queries and +8.3 % with typos, and neither gain is significant (p = 0.12).
+- **Hybrid alone hurts.** On its own, hybrid search made ranking *worse* for plain questions. This confirms the lecture's warning that similarity search alone is not enough, and shows that adding BM25 without a re-ranker can backfire.
+
+### 4.4 Next iteration (not run, with reasoning)
+
+- **What:** candidate #4 from the kick-off, a **citation router**. A regex detects «ст./статья N[-M]» and the law's official number or title words from the manifest, then the article is fetched by metadata (`article = 'Статья 30-3' AND law_id = …`) before semantic search.
+- **Why it should work:** it targets 5 of the 16 remaining errors, the sub-article numbering and number-only law citations, deterministically.
+- **Why it was not run:** these error patterns were found by looking at test results (3.8). Building and scoring the router on the same test questions would be tuning on test, so its number would not be a valid estimate. A fair evaluation needs a new, untouched set of citation queries, e.g. generated with different templates and a different seed.
+- **Expected effect:** citation Hit@1 from 0.76 towards 0.95, which is about +5 points overall.
+
+### 4.5 Limitations of this study
+
+- **No subject-matter experts:** the evaluation questions are LLM-assisted, checked automatically, and reviewed by the author.
+- **Small test set** (84 questions): confidence intervals are wide, which is why the claim is based on the CI lower bound rather than the point estimate.
+- **LLM judge:** answer metrics come from one LLM (the same Qwen model that writes the answers). They are a relative guardrail, not an absolute quality score.

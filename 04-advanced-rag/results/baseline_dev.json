@@ -2,7 +2,7 @@
  "config": "baseline",
  "split": "dev",
  "meta": {
-  "git_commit": "d8a1f36",
+  "git_commit": "329562a",
   "embed_model": "BAAI/bge-m3",
   "chunk_size": 1200,
   "chunk_overlap": 200,
@@ -17,8 +17,8 @@
     "hit@10": 0.8888888888888888,
     "mrr@5": 0.8101851851851852,
     "law_acc@1": 0.8888888888888888,
-    "latency_p50_ms": 46.150000000000006,
-    "latency_p95_ms": 63.7,
+    "latency_p50_ms": 39.7,
+    "latency_p95_ms": 50.6,
     "n": 36
    },
    "citation": {
@@ -28,8 +28,8 @@
     "hit@10": 1.0,
     "mrr@5": 0.925925925925926,
     "law_acc@1": 0.8888888888888888,
-    "latency_p50_ms": 46.1,
-    "latency_p95_ms": 48.4,
+    "latency_p50_ms": 44.0,
+    "latency_p95_ms": 46.2,
     "n": 9
    },
    "english": {
@@ -39,8 +39,8 @@
     "hit@10": 1.0,
     "mrr@5": 1.0,
     "law_acc@1": 1.0,
-    "latency_p50_ms": 47.1,
-    "latency_p95_ms": 55.8,
+    "latency_p50_ms": 41.6,
+    "latency_p95_ms": 42.5,
     "n": 3
    },
    "multi_law": {
@@ -50,8 +50,8 @@
     "hit@10": 0.6666666666666666,
     "mrr@5": 0.6666666666666666,
     "law_acc@1": 1.0,
-    "latency_p50_ms": 47.7,
-    "latency_p95_ms": 48.3,
+    "latency_p50_ms": 36.6,
+    "latency_p95_ms": 42.0,
     "n": 3
    },
    "plain": {
@@ -61,8 +61,8 @@
     "hit@10": 0.75,
     "mrr@5": 0.6527777777777778,
     "law_acc@1": 0.75,
-    "latency_p50_ms": 45.45,
-    "latency_p95_ms": 67.8,
+    "latency_p50_ms": 33.05,
+    "latency_p95_ms": 65.6,
     "n": 12
    },
    "professional": {
@@ -72,8 +72,8 @@
     "hit@10": 1.0,
     "mrr@5": 0.8888888888888888,
     "law_acc@1": 1.0,
-    "latency_p50_ms": 45.7,
-    "latency_p95_ms": 51.1,
+    "latency_p50_ms": 39.8,
+    "latency_p95_ms": 50.6,
     "n": 9
    }
   },
@@ -85,8 +85,8 @@
     "hit@10": 0.9166666666666666,
     "mrr@5": 0.8564814814814814,
     "law_acc@1": 0.8611111111111112,
-    "latency_p50_ms": 45.7,
-    "latency_p95_ms": 49.5,
+    "latency_p50_ms": 31.200000000000003,
+    "latency_p95_ms": 39.5,
     "n": 36
    },
    "citation": {
@@ -96,8 +96,8 @@
     "hit@10": 1.0,
     "mrr@5": 0.9444444444444444,
     "law_acc@1": 0.8888888888888888,
-    "latency_p50_ms": 46.4,
-    "latency_p95_ms": 49.5,
+    "latency_p50_ms": 29.1,
+    "latency_p95_ms": 31.4,
     "n": 9
    },
    "english": {
@@ -107,8 +107,8 @@
     "hit@10": 1.0,
     "mrr@5": 1.0,
     "law_acc@1": 1.0,
-    "latency_p50_ms": 46.5,
-    "latency_p95_ms": 46.7,
+    "latency_p50_ms": 32.4,
+    "latency_p95_ms": 33.6,
     "n": 3
    },
    "multi_law": {
@@ -118,8 +118,8 @@
     "hit@10": 1.0,
     "mrr@5": 1.0,
     "law_acc@1": 1.0,
-    "latency_p50_ms": 44.1,
-    "latency_p95_ms": 47.0,
+    "latency_p50_ms": 30.0,
+    "latency_p95_ms": 31.9,
     "n": 3
    },
    "plain": {
@@ -129,8 +129,8 @@
     "hit@10": 0.75,
     "mrr@5": 0.6666666666666666,
     "law_acc@1": 0.6666666666666666,
-    "latency_p50_ms": 45.4,
-    "latency_p95_ms": 49.2,
+    "latency_p50_ms": 35.2,
+    "latency_p95_ms": 45.8,
     "n": 12
    },
    "professional": {
@@ -140,8 +140,8 @@
     "hit@10": 1.0,
     "mrr@5": 0.925925925925926,
     "law_acc@1": 1.0,
-    "latency_p50_ms": 45.4,
-    "latency_p95_ms": 51.0,
+    "latency_p50_ms": 31.3,
+    "latency_p95_ms": 34.0,
     "n": 9
    }
   }
