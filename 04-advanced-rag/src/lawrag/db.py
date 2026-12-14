@@ -27,7 +27,7 @@ def init_schema() -> None:
         conn.execute(SCHEMA.read_text())
 
 
-def save_law(law: dict, chunks: list[Chunk], vectors: np.ndarray) -> None:
+def save_law(law: dict, chunks: list[Chunk], headers: list[str], vectors: np.ndarray, ctx_vectors: np.ndarray) -> None:
     with connect() as conn, conn.cursor() as cur:
         cur.execute(
             """INSERT INTO laws (id, title, number, adopted, status, topic, url)
@@ -38,8 +38,10 @@ def save_law(law: dict, chunks: list[Chunk], vectors: np.ndarray) -> None:
         )
         cur.execute("DELETE FROM chunks WHERE law_id = %s", (law["id"],))
         cur.executemany(
-            "INSERT INTO chunks (law_id, ordinal, article, text, embedding) VALUES (%s, %s, %s, %s, %s)",
-            [(law["id"], c.ordinal, c.article, c.text, v) for c, v in zip(chunks, vectors)],
+            """INSERT INTO chunks (law_id, ordinal, article, text, embedding, header, embedding_ctx, tsv)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, to_tsvector('russian', %s))""",
+            [(law["id"], c.ordinal, c.article, c.text, v, h, cv, f"{h}\n{c.text}")
+             for c, h, v, cv in zip(chunks, headers, vectors, ctx_vectors)],
         )
 
 

@@ -53,3 +53,8 @@ def chunk_law(text: str, size: int = settings.chunk_size, overlap: int = setting
             text_with_heading = piece if i == 0 or title == "Преамбула" else f"{title}\n{piece}"
             chunks.append(Chunk(ordinal=len(chunks), article=ref, text=text_with_heading))
     return chunks
+
+
+def chunk_header(law: dict, article: str) -> str:
+    status = "" if law["status"] == "in force" else f" ({law['status']})"
+    return f"{law['title']} № {law['number']}{status}. {article}"

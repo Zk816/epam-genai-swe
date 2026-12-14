@@ -21,3 +21,10 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 
 CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
+
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS header TEXT;
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS embedding_ctx vector(1024);
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS tsv tsvector;
+
+CREATE INDEX IF NOT EXISTS chunks_embedding_ctx_hnsw ON chunks USING hnsw (embedding_ctx vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS chunks_tsv_gin ON chunks USING gin (tsv);
