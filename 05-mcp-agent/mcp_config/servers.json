@@ -1,0 +1,28 @@
+{
+  "servers": {
+    "weather": {
+      "description": "Open-Meteo weather MCP server (key-less). Fallback provider inside: wttr.in",
+      "command": "${PYTHON}",
+      "args": ["mcp_servers/weather_server.py"],
+      "timeout_s": 25,
+      "retries": 1,
+      "cache_ttl_s": 600
+    },
+    "news": {
+      "description": "Key-less news MCP server: BBC News RSS, Bing News RSS, Hacker News",
+      "command": "${PYTHON}",
+      "args": ["mcp_servers/news_server.py"],
+      "timeout_s": 25,
+      "retries": 1,
+      "cache_ttl_s": 300,
+      "env_passthrough": ["THENEWSAPI_TOKEN"]
+    }
+  },
+  "optional_servers": {
+    "open-meteo-community": {
+      "description": "Community Open-Meteo MCP server (github.com/cmer81/open-meteo-mcp). Not used by default: different tool names (geocoding, weather_forecast, ...) and requires Node.js 22+.",
+      "command": "npx",
+      "args": ["-y", "-p", "open-meteo-mcp-server", "open-meteo-mcp-server"]
+    }
+  }
+}
