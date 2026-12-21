@@ -48,49 +48,23 @@ If no city is known yet, the assistant asks for one.
 
 ## Architecture
 
-The app has four layers: the Streamlit UI, the LangGraph orchestrator with its agents, an MCP
-client, and two MCP servers that call the public APIs.
-
 ```mermaid
-flowchart TB
-    subgraph UI["Streamlit UI - app.py"]
-        chat["chat input + history"]
-        cards["answer, weather card, news cards, trace"]
+flowchart LR
+    UI["Streamlit UI<br/>app.py"] -->|question + history + memory| R
+    subgraph G["LangGraph orchestrator - agents/orchestrator.py"]
+        R["router<br/>intent + entities<br/>LLM JSON, rules fallback"]
+        W["weather_agent"]
+        N["news_agent"]
+        S["responder<br/>combines results<br/>LLM, template fallback"]
+        R -->|weather| W
+        R -->|news| N
+        R -->|small talk / clarification| S
+        W --> S
+        N --> S
     end
-
-    subgraph ORCH["LangGraph orchestrator - agents/orchestrator.py"]
-        router["router<br/>intent + city, day, topic<br/>LLM JSON or keyword rules"]
-        weather["weather_agent"]
-        news["news_agent"]
-        responder["responder<br/>final answer<br/>LLM or template"]
-        router -- "weather" --> weather
-        router -- "news" --> news
-        router -- "chat / missing city" --> responder
-        weather --> responder
-        news --> responder
-    end
-
-    client["MCP client - agents/mcp_client.py<br/>stdio, timeout, retry, cache"]
-
-    subgraph SERVERS["MCP servers - mcp_servers/"]
-        ws["weather_server.py<br/>geocode_location, get_weather"]
-        ns["news_server.py<br/>get_top_headlines, search_news"]
-    end
-
-    om["Open-Meteo API<br/>fallback: wttr.in"]
-    feeds["BBC RSS, Bing News RSS<br/>Hacker News API"]
-    llm["Ollama<br/>qwen2.5-coder:7b"]
-
-    chat --> router
-    responder --> cards
-    weather --> client
-    news --> client
-    client -- "stdio" --> ws
-    client -- "stdio" --> ns
-    ws --> om
-    ns --> feeds
-    router -.-> llm
-    responder -.-> llm
+    W -->|MCP stdio| WS["weather MCP server<br/>Open-Meteo, fallback wttr.in"]
+    N -->|MCP stdio| NS["news MCP server<br/>BBC RSS, Bing RSS, Hacker News"]
+    S -->|streamed answer + cards| UI
 ```
 
 ### Components
