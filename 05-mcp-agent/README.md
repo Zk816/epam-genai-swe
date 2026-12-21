@@ -48,39 +48,109 @@ If no city is known yet, the assistant asks for one.
 
 ## Architecture
 
+The app has four layers: the Streamlit UI, the LangGraph orchestrator with its agents, an MCP
+client, and two MCP servers that call the public APIs.
+
+```mermaid
+flowchart TB
+    subgraph UI["Streamlit UI - app.py"]
+        chat["chat input + history"]
+        cards["answer, weather card, news cards, trace"]
+    end
+
+    subgraph ORCH["LangGraph orchestrator - agents/orchestrator.py"]
+        router["router<br/>intent + city, day, topic<br/>LLM JSON or keyword rules"]
+        weather["weather_agent"]
+        news["news_agent"]
+        responder["responder<br/>final answer<br/>LLM or template"]
+        router -- "weather" --> weather
+        router -- "news" --> news
+        router -- "chat / missing city" --> responder
+        weather --> responder
+        news --> responder
+    end
+
+    client["MCP client - agents/mcp_client.py<br/>stdio, timeout, retry, cache"]
+
+    subgraph SERVERS["MCP servers - mcp_servers/"]
+        ws["weather_server.py<br/>geocode_location, get_weather"]
+        ns["news_server.py<br/>get_top_headlines, search_news"]
+    end
+
+    om["Open-Meteo API<br/>fallback: wttr.in"]
+    feeds["BBC RSS, Bing News RSS<br/>Hacker News API"]
+    llm["Ollama<br/>qwen2.5-coder:7b"]
+
+    chat --> router
+    responder --> cards
+    weather --> client
+    news --> client
+    client -- "stdio" --> ws
+    client -- "stdio" --> ns
+    ws --> om
+    ns --> feeds
+    router -.-> llm
+    responder -.-> llm
 ```
-user question
-     │
-  router ──────────────► decides intent (weather / news / both / other)
-     │                   and extracts city, day, news topic or category
-     ├── weather_agent ──► weather MCP server ──► Open-Meteo (fallback: wttr.in)
-     ├── news_agent ─────► news MCP server ─────► BBC RSS, Bing News RSS, Hacker News
-     │   (run in parallel when both are needed)
-  responder ───────────► writes the final answer from the collected data
-```
 
-- `agents/router.py`: the LLM returns a JSON plan with the intent and parameters. The plan uses
-  the chat history and the remembered location and topic, so follow-ups work. If the LLM fails
-  or returns invalid JSON, regex/keyword rules are used instead.
-- `agents/workers.py`: the weather and news agents. Each one calls one MCP tool and turns
-  failures into readable messages.
-- `agents/orchestrator.py`: the LangGraph `StateGraph` that connects router → workers →
-  responder. The responder uses the LLM, or a template when the LLM is unavailable.
-- `agents/mcp_client.py`: starts the MCP servers over stdio (official `mcp` SDK) and handles
-  timeouts, one retry, and a response cache (10 minutes for weather, 5 for news).
-- `app.py`: the Streamlit UI. It has a chat with history, shows the orchestration steps while
-  the answer is generated, and displays a weather card (current values plus a daily forecast
-  table) and news cards (headline, link, source, time, summary). The sidebar shows MCP server
-  status.
+### Components
 
-MCP tools:
+| File | Role |
+|---|---|
+| `app.py` | Chat UI. Sends the question, history and memory to the orchestrator, shows each step live, then renders the answer and the cards |
+| `agents/orchestrator.py` | Builds the LangGraph `StateGraph`, decides which nodes run (conditional edges), runs both workers in parallel when needed |
+| `agents/router.py` | Turns the question into a plan: `intents`, `location`, `when`, `news_topic`, `news_category`. Uses the LLM in JSON mode; falls back to regex/keyword rules |
+| `agents/workers.py` | `weather_agent` and `news_agent`. Each calls one MCP tool and turns failures into short messages for the user |
+| `agents/mcp_client.py` | Reads `mcp_config/servers.json`, starts a server process over stdio for each call, applies timeout and retry, caches results |
+| `mcp_servers/weather_server.py` | MCP server over the Open-Meteo geocoding and forecast APIs, with wttr.in as a fallback |
+| `mcp_servers/news_server.py` | MCP server over BBC RSS, Bing News RSS and the Hacker News API, each a fallback for the previous one |
 
-| Server  | Tool                                         |
-|---------|----------------------------------------------|
-| weather | `geocode_location(name)`                     |
-| weather | `get_weather(location, forecast_days=3)`     |
-| news    | `get_top_headlines(category, limit)`         |
-| news    | `search_news(query, limit)`                  |
+### How one request flows
+
+Example: *"What's the weather in Tokyo and the latest tech news?"*
+
+1. `app.py` passes the question, the last messages and the session memory to the graph.
+2. **router** asks the LLM for a JSON plan and gets
+   `{"intents": ["weather", "news"], "location": "Tokyo", "when": "now", "news_category": "technology"}`.
+3. The conditional edge sees two intents, so **weather_agent** and **news_agent** start in parallel.
+4. weather_agent calls `get_weather("Tokyo", 3)` and news_agent calls
+   `get_top_headlines("technology", 5)`. Each call goes through the MCP client, which checks the
+   cache first and otherwise starts the server over stdio.
+5. **responder** waits for both results, gets them as JSON, and asks the LLM for a short answer.
+   If a service failed, its error message goes into the same prompt, so the answer says which part is missing.
+6. The UI streams the answer and shows the weather card, the news cards and the step trace.
+
+### Shared state
+
+All nodes read and write one state object (`AgentState`):
+
+| Key | Written by | Content |
+|---|---|---|
+| `question`, `history` | app | current message and previous turns |
+| `memory` | router | last location, last topic, last intents (for follow-ups) |
+| `plan` | router | intents and parameters |
+| `weather` / `weather_error` | weather_agent | tool result or error text |
+| `news` / `news_error` | news_agent | tool result or error text |
+| `answer` | responder | final text |
+| `trace` | every node | list of steps shown in the UI (merged from parallel branches) |
+
+### Conversation memory
+
+After each turn the router stores the last location, day, topic and intents. On the next
+question the router gets this memory together with the chat history, so:
+
+- *"Will it snow tomorrow?"* keeps the city and changes the day.
+- *"What about Paris?"* keeps the intent and changes the city.
+- If weather is asked without any known city, the router stops and the responder asks for one.
+
+### MCP tools
+
+| Server | Tool | Returns |
+|---|---|---|
+| weather | `geocode_location(name)` | name, country, coordinates, timezone |
+| weather | `get_weather(location, forecast_days=3)` | current conditions and a daily forecast (temperature, rain/snow chance, wind, sunrise/sunset) |
+| news | `get_top_headlines(category="general", limit=5)` | latest headlines for a category |
+| news | `search_news(query, limit=5)` | recent articles about a topic |
 
 ### Error handling
 
